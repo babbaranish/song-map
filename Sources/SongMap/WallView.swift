@@ -21,6 +21,15 @@ final class WallView: NSView {
     private let top = CALayer(), shade = CALayer(), card = CALayer(), plate = CALayer(), label = CATextLayer(), box = CAShapeLayer()
     private var red = Look.red.cgColor
     private(set) var lit: Int?
+    private var sides: (calm: CGRect, energetic: CGRect) = (.zero, .zero)      // drawn above the covers
+    #if SELFTEST
+    /// How far the name stands out from its plate, 0...1.
+    var nameContrast: CGFloat {
+        guard let text = label.string as? NSAttributedString, text.length > 0, let ink = text.attribute(.foregroundColor, at: 0, effectiveRange: nil),
+              let i = NSColor(cgColor: ink as! CGColor)?.usingColorSpace(.sRGB), let p = plate.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB) else { return 0 }
+        return abs(i.brightnessComponent - p.brightnessComponent)
+    }
+    #endif
     private var down: CGPoint?, dragging = false
     private var elements: [NSAccessibilityElement]?
 
@@ -57,7 +66,7 @@ final class WallView: NSView {
         DispatchQueue.main.async { [weak self] in self?.window?.makeFirstResponder(self) }
     }
 
-    override func viewDidChangeEffectiveAppearance() { tint() }
+    override func viewDidChangeEffectiveAppearance() { tint(); light(nil) }
     override func layout() { super.layout(); quietly { shade.frame = bounds } }
 
     private func quietly(_ change: () -> Void) {
@@ -125,6 +134,7 @@ final class WallView: NSView {
     }
 
     func show(_ wall: Wall, shown: [Int], playing: Int?, picked: Set<Int>, route: [Int], travelling: Bool) {
+        sides = (wall.calm, wall.energetic)
         if model.songs.map(\.path) != paths {
             covers.forEach { $0.removeFromSuperlayer() }; build()
             frames = []; self.route = []; bordered = []
@@ -178,13 +188,16 @@ final class WallView: NSView {
         quietly {
             guard let i, let r = frames.first(where: { $0.song == i })?.rect else { card.isHidden = true; plate.isHidden = true; return }
             let side = max(112, r.height * 1.25)
-            let c = CGRect(x: min(max(0, r.midX - side / 2), bounds.width - side), y: min(max(0, r.midY - side / 2), bounds.height - side - 30), width: side, height: side)
+            let y = min(max(0, r.midY - side / 2), bounds.height - side - 30)
+            let band = CGRect(x: 0, y: y, width: bounds.width, height: side + 30)
+            let left = band.intersects(sides.calm) ? sides.calm.maxX : 0, right = band.intersects(sides.energetic) ? sides.energetic.minX : bounds.width
+            let c = CGRect(x: min(max(left, r.midX - side / 2), right - side), y: y, width: side, height: side)
             card.contents = covers[i].contents; card.backgroundColor = covers[i].backgroundColor; card.frame = c
             let s = model.songs[i], scale = window?.backingScaleFactor ?? 2
-            let text = NSAttributedString(string: s.artist.isEmpty ? s.title : "\(s.title), \(s.artist)", attributes: [.font: Look.nsFont(13, "W6")])
+            let text = NSAttributedString(string: s.artist.isEmpty ? s.title : "\(s.title), \(s.artist)", attributes: [.font: Look.nsFont(13, "W6"), .foregroundColor: label.foregroundColor as Any])     // the layer's own colour does not reach attributed text
             let w = min(ceil(text.size().width) + 22, min(420, bounds.width))
             label.contentsScale = scale; label.string = text
-            plate.frame = CGRect(x: min(max(0, c.midX - w / 2), bounds.width - w), y: c.maxY, width: w, height: 30)
+            plate.frame = CGRect(x: min(max(left, c.midX - w / 2), right - w), y: c.maxY, width: w, height: 30)
             label.frame = CGRect(x: 10, y: 6, width: w - 20, height: 20)
             card.isHidden = false; plate.isHidden = false
         }

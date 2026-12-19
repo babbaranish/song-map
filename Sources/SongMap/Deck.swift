@@ -23,6 +23,9 @@ import SongMapCore
         return meter
     }
 
+    enum Blending: String { case beat, fade, none }
+    var blending = Blending.beat
+
     private var current: Voice?                     // the song you are on; the new one while a blend waits for its beat
     private var ready: [URL: AVAudioPlayer] = [:]   // opened ahead in the background
     private var clipVoice: Voice?
@@ -81,7 +84,10 @@ import SongMapCore
         analyse(next)
         if let old, old.player.isPlaying {
             leaving.append(old)
-            if blend { waiting = true; startWhenReady(epoch, next) } else { fade(old, over: 0.3); next.player.play() }
+            if blend, blending != .none {
+                waiting = true
+                if blending == .beat { startWhenReady(epoch, next) } else { begin(epoch, nil) }
+            } else { fade(old, over: 0.3); next.player.play() }
         } else {
             old?.player.stop()
             next.player.play()
@@ -114,7 +120,7 @@ import SongMapCore
     func seek(_ t: Double) {
         guard let v = isLooping ? clipVoice : current else { return }
         v.player.currentTime = min(max(0, t), v.player.duration)
-        if !isLooping && v.player.currentTime < v.player.duration - v.lead { v.fired = false }
+        if !isLooping && v.player.currentTime < v.player.duration - lead(v) { v.fired = false }
     }
 
     /// Repeat a short clip file without a gap; the song keeps its place underneath.
@@ -185,7 +191,7 @@ import SongMapCore
             fade(old, over: 6)
             inc.player.play(atTime: start)
         } else {
-            fade(old, over: 2.5)
+            fade(old, over: blending == .fade ? 3 : 2.5)
             inc.player.play()
         }
     }
@@ -227,9 +233,18 @@ import SongMapCore
     // MARK: Timers
 
     /// Mix point: fires once per song, from a 0.25 s timer that runs while playing.
+    /// Seconds before the end when onNext fires. With `.none` the song ends first.
+    private func lead(_ v: Voice) -> Double {
+        switch blending {
+        case .beat: v.lead
+        case .fade: 3.3
+        case .none: 0
+        }
+    }
+
     private func check() {
         guard isPlaying, !isLooping, !waiting, !fadingOut, let v = current, !v.fired else { return }
-        if v.player.duration - v.player.currentTime < v.lead { v.fired = true; onNext() }
+        if v.player.duration - v.player.currentTime < lead(v) { v.fired = true; onNext() }
     }
 
     private func songEnded(_ p: AVAudioPlayer) {

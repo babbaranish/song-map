@@ -45,6 +45,7 @@ Everything happens on your Mac. No account, no server, no tracking.
 - Light and dark, following your Mac
 - Mini player
 - Party screen
+- Settings for light or dark, how songs blend, the music folder and listening history
 
 **For video makers**
 - **Reel clip**: finds a 15 to 22 second part that loops cleanly and saves it as WAV
@@ -72,18 +73,20 @@ Needs macOS 15 or later on a Mac with Apple silicon.
 | See lyrics | Press **Lyrics**. The button shows when the song has them, in the file or in an `.lrc` file with the same name next to it. |
 | Show one playlist, a folder or favourites | Open the **Everything** menu at the top left. |
 | Open the mini player, party screen, your month, library check or sleep timer | Open the **···** menu at the top right. |
+| Change settings | Press ⌘, or open the **···** menu. |
+| Use another music folder | Settings, Music folder, **Choose…** |
 | Add music | Put the files in your Music folder. They show up a few seconds later. |
 
 ## Your music
 
-Song Map reads FLAC, WAV, MP3, M4A, AAC and AIFF files in `~/Music`, including subfolders. The first scan takes about 20 seconds for 1,000 songs.
+Song Map reads FLAC, WAV, MP3, M4A, AAC and AIFF files in your Music folder (or another one you choose in Settings), including subfolders. The first scan takes about 20 seconds for 1,000 songs.
 
 It never changes, moves or deletes your songs. It only adds:
 
 | What | Where |
 |---|---|
-| Playlists you save (`.m3u`) | `~/Music/Playlists` |
-| Reel clips | `~/Music/Reel Clips` |
+| Playlists you save (`.m3u`) | `Playlists` in your music folder |
+| Reel clips | `Reel Clips` in your music folder |
 | Its own data (analysis, favourites, listening history) | `~/Library/Application Support/SongMap` |
 
 How happy or sad a song is can only be estimated from its sound. It is least reliable at telling romantic songs from sad ones.
@@ -102,6 +105,7 @@ How happy or sad a song is can only be estimated from its sound. It is least rel
 | ⌘N | Something for right now |
 | ⌘G | Party screen |
 | ⌘R | Look for new songs |
+| ⌘, | Settings |
 
 ## Build it yourself
 

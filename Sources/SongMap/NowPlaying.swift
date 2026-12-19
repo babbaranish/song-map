@@ -3,12 +3,12 @@ import SwiftUI
 
 struct NowPlaying: View {
     @Environment(Model.self) private var model
-    let song: Int, wall: Wall, ids: [Int]
+    // `s` is handed over with its place: after a rescan this may be drawn once more with the old place.
+    let song: Int, s: Song, wall: Wall, ids: [Int]
     @State private var pull: CGSize?
     @State private var overCover = false
 
     var body: some View {
-        let s = model.songs[song]
         let rows = min(4, max(0, Int((wall.playing.height - 168) / 29)))      // title 92 + tools 36 + transport 40
         HStack(spacing: 0) {
             Rectangle().fill(Color(.sRGB, red: Double(s.color[0]), green: Double(s.color[1]), blue: Double(s.color[2])))
@@ -42,7 +42,7 @@ struct NowPlaying: View {
                 }
                 .padding(.horizontal, 10).padding(.bottom, 8).frame(height: 40, alignment: .top)
                 Spacer(minLength: 0)
-                ForEach(model.upNext.prefix(rows), id: \.self) { i in NextRow(i: i) }
+                ForEach(model.upNext.prefix(rows), id: \.self) { i in NextRow(i: i, s: model.songs[i]) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Look.paper)
         }
@@ -52,7 +52,6 @@ struct NowPlaying: View {
 
     /// Tools for the playing song, or the clip controls while a reel clip is being found or looped.
     @ViewBuilder private var strip: some View {
-        let s = model.songs[song]
         switch model.clip {
         case .finding:
             HStack(spacing: 8) {
@@ -102,10 +101,9 @@ struct NowPlaying: View {
 
 struct NextRow: View {
     @Environment(Model.self) private var model
-    let i: Int
+    let i: Int, s: Song
     @State private var over = false
     var body: some View {
-        let s = model.songs[i]
         Button { model.play(i) } label: {
             HStack(spacing: 8) {
                 AsyncImage(url: Library.shared.coverURL(s.path)) { $0.resizable().scaledToFill() } placeholder: { Look.rule }

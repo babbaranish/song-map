@@ -205,11 +205,50 @@ import SwiftUI
     private var listenedSince: Date?                // when the clock last started, nil while paused
     private var plays: [Play] = []
     private var canSavePlays = true
+
+    // MARK: settings
+
+    enum Appearance: String { case system, light, dark }
+    var appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .system {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "appearance"); showAppearance() }
+    }
+    func showAppearance() { NSApp.appearance = appearance == .system ? nil : NSAppearance(named: appearance == .dark ? .darkAqua : .aqua) }
+    var blending = Deck.Blending(rawValue: UserDefaults.standard.string(forKey: "blending") ?? "") ?? .beat {
+        didSet { UserDefaults.standard.set(blending.rawValue, forKey: "blending"); deck.blending = blending }
+    }
+    var keepsHistory = !UserDefaults.standard.bool(forKey: "noHistory") { didSet { UserDefaults.standard.set(!keepsHistory, forKey: "noHistory") } }
+    var hasHistory: Bool { !plays.isEmpty }
+    func clearHistory() { plays = []; savePlays() }
+
+    private(set) var musicFolder = Library.shared.music
+    func useMusicFolder(_ url: URL) {
+        guard !scanning else { return }
+        setPlaying(false); releaseClip(); endListen()
+        watch = nil
+        library.use(music: url)
+        musicFolder = library.music
+        if musicFolder == Library.usualMusic { UserDefaults.standard.removeObject(forKey: "music") } else { UserDefaults.standard.set(musicFolder.path, forKey: "music") }
+        query = ""; source = .everything; panel = nil; party = false; health = .idle
+        scan()
+        startWatching()
+    }
+
+    private func startWatching() {
+        watch = Watch(library) { [weak self] songs, playlists in
+            guard let self else { return }
+            if playlists {
+                self.playlists = library.playlists()
+                if case .playlist = source { recount() }
+            }
+            if songs { scan(quietly: true) }
+        }
+    }
     private let diaryQueue = DispatchQueue(label: "SongMap.diary")      // serial, so saves land in order
 
     init() {
         volume = UserDefaults.standard.object(forKey: "volume") == nil ? 0.8 : min(1, max(0, UserDefaults.standard.float(forKey: "volume")))
         applyVolume()
+        deck.blending = blending
         plays = openPlays()
         favourites = library.favourites()
         playlists = library.playlists()
@@ -232,14 +271,7 @@ import SwiftUI
             self?.seek(e.positionTime); return .success
         }
         scan()
-        watch = Watch(library) { [weak self] songs, playlists in
-            guard let self else { return }
-            if playlists {
-                self.playlists = library.playlists()
-                if case .playlist = source { recount() }
-            }
-            if songs { scan(quietly: true) }
-        }
+        startWatching()
     }
 
     // MARK: library
@@ -433,7 +465,7 @@ import SwiftUI
     private var waveTask: Task<Void, Never>?
     private func show(_ shape: [Float], for path: String) { if isCurrent(path) { wave = shape } }
     private var wanted = 0
-    private var scanning = false
+    private(set) var scanning = false
     private var scanAgain = false                   // files changed during a scan
     private var watch: Watch?
 
@@ -545,7 +577,7 @@ import SwiftUI
         guard let playing, let started = listenStart else { return }
         let seconds = listened
         listenStart = nil; listened = 0
-        guard seconds >= 2 else { return }
+        guard seconds >= 2, keepsHistory else { return }
         let song = songs[playing]
         plays.append(Play(path: song.path, at: started, heard: seconds, skipped: seconds < 30 && seconds < song.seconds / 2))
         if plays.count > 20_000 { plays.removeFirst(plays.count - 20_000) }

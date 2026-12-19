@@ -202,6 +202,12 @@ import SwiftUI
             let free = row.filter { p in !v.covered.contains { $0.contains(p) } }, under = row.filter { p in v.covered.contains { $0.contains(p) } }
             check(free.count > 20 && free.filter { over($0) != nil }.count > free.count / 2, "hover works beside the lyrics (\(free.count) places)")
             check(under.count > 5 && under.allSatisfy { over($0) == nil }, "no hover under the lyrics (\(under.count) places)")
+            for look in [NSAppearance.Name.aqua, .darkAqua] {
+                NSApp.appearance = NSAppearance(named: look); await pause(0.4)
+                let spot = free.first { over($0) != nil }
+                check(spot != nil && v.nameContrast > 0.5, "the hovered song's name is readable (\(look == .aqua ? "light" : "dark"))")
+                if look == .darkAqua { await hoverShot(v, spot) }
+            }
             _ = over(CGPoint(x: -50, y: -50))
         }
         model.panel = nil
@@ -256,6 +262,58 @@ import SwiftUI
             if !liked { model.toggleFavourite() }
             check(model.playing.map(model.isFavourite) == liked, "heart off removes it from every copy")
         }
+
+        // Settings.
+        model.blending = .fade
+        for look in [Model.Appearance.light, .dark] {
+            model.appearance = look
+            let win = NSWindow(contentRect: NSRect(x: 300, y: 300, width: 560, height: 560), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            win.isReleasedWhenClosed = false; win.title = "Settings"
+            win.contentView = NSHostingView(rootView: SettingsView().environment(model))
+            win.orderBack(nil); await pause(1)
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-o", "-l", "\(win.windowNumber)", (ProcessInfo.processInfo.environment["SHOTS"] ?? "/tmp") + "/settings-\(look.rawValue).png"]
+            try? shot.run(); shot.waitUntilExit()
+            win.close()
+        }
+        check(window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, "dark setting reaches the main window")
+        model.appearance = .system
+
+        model.clearFilters()
+        if !model.isPlaying { model.toggle() }
+        for (how, left) in [(Deck.Blending.none, 3.0), (.fade, 5.0)] {
+            model.blending = how
+            await pause(1)
+            let before = model.playing
+            model.seek(model.duration - left); await pause(left - 1)
+            if how == .none { check(model.playing == before && model.isPlaying, "play to the end: no early change") }
+            else { check(model.playing != before && model.isPlaying, "a 3 s fade starts 3 s before the end") }
+            await pause(2.5)
+            check(model.playing != before && model.isPlaying && model.time > 0.2, "the next song plays (\(how.rawValue))")
+        }
+        model.blending = .beat
+
+        model.keepsHistory = false
+        await pause(2.5); model.clearHistory(); model.next(); await pause(2.5); model.next()
+        check(!model.hasHistory, "no history while it is off")
+        model.keepsHistory = true; await pause(2.5); model.next()
+        check(model.hasHistory, "history again when it is on")
+
+        // Another music folder with three songs, and back.
+        let all = model.songs.count, other = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try? FileManager.default.createDirectory(at: other.appending(path: "Music"), withIntermediateDirectories: true)
+        for (n, s) in model.songs.suffix(3).enumerated() { try? FileManager.default.copyItem(at: s.url, to: other.appending(path: n == 0 ? "Music" : "").appending(path: s.url.lastPathComponent)) }
+        model.useMusicFolder(other)
+        check(await wait(20) { model.phase == .ready && !model.scanning }, "another folder is read")
+        check(model.songs.count == 3 && model.playing == nil && !model.isPlaying, "only its songs are on the wall, also from a folder called Music")
+        model.toggle(); check(await wait(5) { model.isPlaying && model.time > 0.3 }, "and they play")
+        let back = Date()
+        model.useMusicFolder(Library.usualMusic)
+        check(await wait(30) { model.phase == .ready && !model.scanning && model.songs.count == all }, "back in the usual folder")
+        check(Date().timeIntervalSince(back) < 4, "without analysing everything again")
+        try? FileManager.default.removeItem(at: other)
+        if !model.isPlaying { model.toggle() }
 
         // Sleep timer on, then cancel.
         model.sleep(minutes: 30)
@@ -334,6 +392,15 @@ import SwiftUI
     }
 
     // MARK: window and events
+
+    private static func hoverShot(_ v: WallView, _ spot: CGPoint?) async {
+        guard let w = window, let spot, let dir = ProcessInfo.processInfo.environment["SHOTS"],
+              let e = NSEvent.mouseEvent(with: .mouseMoved, location: v.convert(CGPoint(x: spot.x, y: 300), to: nil), modifierFlags: [], timestamp: 0, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) else { return }
+        v.mouseMoved(with: e); await pause(0.3)
+        let shot = Process()
+        shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); shot.arguments = ["-x", "-o", "-l", "\(w.windowNumber)", dir + "/hover.png"]
+        try? shot.run(); shot.waitUntilExit()
+    }
 
     private static func wallView() -> WallView? {
         func find(_ v: NSView) -> WallView? {

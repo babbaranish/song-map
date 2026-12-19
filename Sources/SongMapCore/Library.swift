@@ -17,15 +17,22 @@ public struct Song: Codable, Identifiable, Sendable {
 
 /// The analysed library, cached as one JSON file. Music files are only ever read.
 public final class Library: @unchecked Sendable {
+    public static let usualMusic = canonical(FileManager.default.homeDirectoryForCurrentUser.appending(path: "Music"))
     public static let shared = Library(
-        music: FileManager.default.homeDirectoryForCurrentUser.appending(path: "Music"),
+        music: UserDefaults.standard.string(forKey: "music").map { URL(fileURLWithPath: $0) } ?? usualMusic,
         store: URL.applicationSupportDirectory.appending(path: "SongMap"))
 
-    public let music: URL
+    public private(set) var music: URL
     let store: URL
+    /// Canonical, because the file enumerator reports canonical paths and playlists need relative ones.
+    private static func canonical(_ url: URL) -> URL {
+        (try? url.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath).map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: url.path)
+    }
+    /// Another folder from now on. Not while a scan is running.
+    public func use(music url: URL) { music = Self.canonical(url) }
+
     public init(music: URL, store: URL) {
-        // Canonical, because the file enumerator reports canonical paths and playlists need relative ones.
-        self.music = (try? music.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath).map { URL(fileURLWithPath: $0) } ?? music
+        self.music = Self.canonical(music)
         self.store = store
         try? FileManager.default.createDirectory(at: store.appending(path: "covers"), withIntermediateDirectories: true)
     }
@@ -34,7 +41,8 @@ public final class Library: @unchecked Sendable {
     static let shortest = 45.0       // voice notes and samples are not songs
 
     public func files() -> [URL] {
-        let skip: Set<String> = ["Playlists", "Music", "Reel Clips"]   // playlists, Apple Music's own database, our clips
+        var skip: Set<String> = ["Playlists", "Reel Clips"]            // playlists, our clips
+        if music == Self.usualMusic { skip.insert("Music") }            // Apple Music's own database
         guard let e = FileManager.default.enumerator(at: music, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var out: [URL] = []
         for case let u as URL in e {
@@ -72,7 +80,9 @@ public final class Library: @unchecked Sendable {
                 }
             }
         }
-        cache.songs = keep; cache.skipped = skipped
+        // Songs of another music folder stay known, so switching back is quick and a disk that is unplugged loses nothing.
+        let away = known.values.filter { !$0.path.hasPrefix(music.path + "/") || !FileManager.default.fileExists(atPath: music.path) }
+        cache.songs = keep + away; cache.skipped = skipped
         sharedLock.withLock { _skipped = Array(skipped.keys) }
         if let data = try? JSONEncoder().encode(cache) { try? data.write(to: cacheURL, options: .atomic) }
         return unique(keep.sorted { $0.path < $1.path })

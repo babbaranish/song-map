@@ -4,6 +4,7 @@ import SwiftUI
 struct TopBar: View {
     @Environment(Model.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     var searching: FocusState<Bool>.Binding
     var body: some View {
         @Bindable var model = model
@@ -104,6 +105,8 @@ struct TopBar: View {
                     Button("Turn off") { model.sleep(minutes: nil) }
                 }
             }
+            Divider()
+            Button("Settings…") { openSettings() }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 13, weight: .bold)).frame(width: 28, height: 30).contentShape(.rect)
         }

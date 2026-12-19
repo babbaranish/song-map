@@ -9,6 +9,7 @@ import SwiftUI
             Screen(searching: $searching).environment(model)
                 .frame(minWidth: 900, minHeight: 600)
                 .tint(Color(Look.red))
+                .onAppear { model.showAppearance() }
                 #if SELFTEST
                 .onAppear { SelfTest.run(model) }
                 #endif
@@ -32,6 +33,7 @@ import SwiftUI
                 Button("Look for New Songs") { model.scan() }.keyboardShortcut("r")
             }
         }
+        Settings { SettingsView().environment(model) }
         Window("Mini Player", id: "mini") { MiniPlayer().environment(model).tint(Color(Look.red)) }
             .windowStyle(.hiddenTitleBar).windowResizability(.contentSize).windowLevel(.floating)
             .defaultPosition(.bottomTrailing).defaultLaunchBehavior(.suppressed).restorationBehavior(.disabled)
@@ -47,7 +49,7 @@ struct Screen: View {
             Group {
                 switch model.phase {
                 case .scanning(let done, let total): Scanning(done: done, total: total)
-                case .empty: Nothing(title: "No songs yet", text: "Put some music in your Music folder, then look again.", action: "Look again") { model.scan() }
+                case .empty: Nothing(title: "No songs yet", text: "Put some music in the folder “\(model.musicFolder.lastPathComponent)”, or choose another folder in Settings.", action: "Look again") { model.scan() }
                 case .ready: WallArea()
                 }
             }
@@ -105,7 +107,7 @@ struct WallArea: View {
                 Side(text: "Calm", turn: -90).place(wall.calm)
                 Side(text: "Energetic", turn: 90).place(wall.energetic)
                 if let p = model.playing {
-                    NowPlaying(song: p, wall: wall, ids: ids).place(wall.playing).animation(still ? nil : Look.move, value: wall.playing)
+                    NowPlaying(song: p, s: model.songs[p], wall: wall, ids: ids).place(wall.playing).animation(still ? nil : Look.move, value: wall.playing)
                 }
                 if model.shown.isEmpty {
                     Nothing(title: "No match", text: model.query.isEmpty ? (model.source == .favourites ? "No favourites yet. Press the heart on a song you love." : "There are no songs in here.") : "Nothing called “\(model.query)” in here.", action: "Show every song") { model.clearFilters() }
