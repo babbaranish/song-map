@@ -66,9 +66,11 @@ struct PartyView: View {
             }
             .buttonStyle(.plain).accessibilityLabel(model.isPlaying ? "Pause" : "Play").help(model.isPlaying ? "Pause" : "Play")
             icon("forward.fill", "Next song") { model.next() }.disabled(model.upNext.isEmpty)
+            Progress().frame(width: 360).padding(.horizontal, 8)
             icon("xmark", "Close") { model.party = false }
         }
         .foregroundStyle(Look.ink).padding(.bottom, 28)
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in moved = Date() })     // a drag is not a hover: keep the controls up
         .opacity(controlsShown ? 1 : 0).allowsHitTesting(controlsShown)
     }
 

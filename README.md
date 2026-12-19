@@ -44,7 +44,7 @@ Everything happens on your Mac. No account, no server, no tracking.
 **Screens**
 - Light and dark, following your Mac
 - Mini player
-- Party screen
+- Party screen, with the seek bar
 - Settings for light or dark, how songs blend, the music folder and listening history
 
 **For video makers**

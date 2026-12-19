@@ -143,6 +143,17 @@ import SwiftUI
         await pause(0.5)
         check(model.party, "party screen on")
         await shoot("party", main: false)
+        if let width = window?.contentView?.bounds.width {
+            // previous 40, play 48, next 40, bar 360 + 2 x 8, close 40, 6 apart; the time takes the bar's last 38
+            model.party = false; await pause(0.8); model.party = true; await pause(0.8)      // fresh, so its controls have not hidden yet
+            let spot = NSPoint(x: (width - 568) / 2 + 154 + 161, y: 52)
+            // Drags only count in the front window, so come forward for a moment.
+            let front = NSWorkspace.shared.frontmostApplication
+            NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil); await pause(0.5)
+            send(.leftMouseDown, spot); await pause(0.1); send(.leftMouseUp, spot); await pause(0.3)
+            front?.activate()
+            check(abs(model.time / max(model.duration, 1) - 0.5) < 0.03, "the party screen's bar seeks (to \(Int(100 * model.time / max(model.duration, 1))) %)")
+        }
         model.party = false
         check(!model.party, "party screen off")
 

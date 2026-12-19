@@ -148,7 +148,7 @@ struct Progress: View {
                     .onContinuousHover { if case .active(let p) = $0 { hover = min(1, max(0, p.x / g.size.width)) } else { hover = nil } }
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { drag = min(1, max(0, $0.location.x / g.size.width)) }
-                        .onEnded { _ in if let drag { model.seek(drag * model.duration) }; drag = nil })
+                        .onEnded { model.seek(min(1, max(0, $0.location.x / g.size.width)) * model.duration); drag = nil })
                 }
                 // While pointing at the bars: the time a click would go to.
                 Text(clock((drag ?? hover ?? at) * model.duration)).font(Look.font(11)).monospacedDigit().frame(minWidth: 30, alignment: .trailing)
