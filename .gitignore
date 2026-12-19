@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.build-selftest/
+dist/
+
+# local design notes and mockups, with real covers and song titles in them
+.impeccable/
+CONTRACT.md
+PRODUCT.md
